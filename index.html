@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Học Phân Số Cùng Chiếc Bánh</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        /* Custom transform-origin for SVG elements */
+        .slice.selected {
+            transform-origin: center;
+        }
+    </style>
+</head>
+<body class="bg-blue-50 flex items-center justify-center min-h-screen">
+
+    <!-- Main Application Container -->
+    <div class="bg-white p-6 sm:p-8 rounded-2xl shadow-lg text-center w-11/12 max-w-lg">
+        <h1 class="text-2xl sm:text-3xl font-bold text-gray-800 mb-4">Học Phân Số Cùng Chiếc Bánh 🍰</h1>
+
+        <!-- Pie Chart Container -->
+        <div class="mx-auto w-full max-w-[300px] aspect-square my-6">
+            <svg id="pie-chart" viewBox="0 0 100 100" class="w-full h-full"></svg>
+        </div>
+
+        <!-- CẬP NHẬT KHU VỰC HIỂN THỊ PHÂN SỐ -->
+        <div id="fraction-display-container" class="flex items-center justify-center flex-wrap gap-x-4 text-4xl sm:text-5xl font-bold text-blue-600 my-6 min-h-[60px]">
+            <span id="base-fraction-display">0/4</span>
+            <div id="subdivided-fraction-container" class="hidden">
+                <span class="text-gray-500">=</span>
+                <span id="subdivided-fraction-display"></span>
+            </div>
+        </div>
+
+        <!-- Control Buttons -->
+        <div class="flex flex-wrap justify-center gap-4">
+            <button id="decrease-btn" class="bg-red-500 hover:bg-red-600 text-white font-bold py-3 px-6 rounded-lg shadow-md transition-transform transform hover:scale-105 focus:outline-none focus:ring-2 focus:ring-red-400 focus:ring-opacity-75">
+                Bớt phần (-)
+            </button>
+            <button id="increase-btn" class="bg-green-500 hover:bg-green-600 text-white font-bold py-3 px-6 rounded-lg shadow-md transition-transform transform hover:scale-105 focus:outline-none focus:ring-2 focus:ring-green-400 focus:ring-opacity-75">
+                Thêm phần (+)
+            </button>
+            <button id="subdivide-btn" class="bg-blue-500 hover:bg-blue-600 text-white font-bold py-3 px-6 rounded-lg shadow-md transition-transform transform hover:scale-105 focus:outline-none focus:ring-2 focus:ring-blue-400 focus:ring-opacity-75 mt-2 sm:mt-0">
+                Chia nhỏ thêm
+            </button>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const pieChart = document.getElementById('pie-chart');
+            const baseFractionDisplay = document.getElementById('base-fraction-display');
+            const subdividedFractionContainer = document.getElementById('subdivided-fraction-container');
+            const subdividedFractionDisplay = document.getElementById('subdivided-fraction-display');
+
+            const increaseBtn = document.getElementById('increase-btn');
+            const decreaseBtn = document.getElementById('decrease-btn');
+            const subdivideBtn = document.getElementById('subdivide-btn');
+
+            let totalSlices = 4;
+            let selectedSlices = new Set();
+            let baseSlices = 4; 
+            let subdivisionFactor = 1; 
+
+            function getCoordinatesForAngle(angle, radius) {
+                const rad = (angle - 90) * Math.PI / 180;
+                return {
+                    x: 50 + Math.cos(rad) * radius,
+                    y: 50 + Math.sin(rad) * radius,
+                };
+            }
+
+            function updatePieChart() {
+                pieChart.innerHTML = '';
+                if (totalSlices <= 0) return;
+
+                const anglePerSlice = 360 / totalSlices;
+                const radius = 48;
+
+                for (let i = 0; i < totalSlices; i++) {
+                    const startAngle = i * anglePerSlice;
+                    const endAngle = startAngle + anglePerSlice;
+                    const startCoords = getCoordinatesForAngle(startAngle, radius);
+                    const endCoords = getCoordinatesForAngle(endAngle, radius);
+                    const largeArcFlag = anglePerSlice > 180 ? 1 : 0;
+                    const pathData = [
+                        `M 50,50`, `L ${startCoords.x},${startCoords.y}`,
+                        `A ${radius},${radius} 0 ${largeArcFlag} 1 ${endCoords.x},${endCoords.y}`, `Z`
+                    ].join(' ');
+
+                    const slice = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                    slice.setAttribute('d', pathData);
+                    slice.setAttribute('class', 'slice cursor-pointer transition-all duration-200 ease-in-out');
+                    slice.style.fill = '#87CEEB';
+
+                    if (selectedSlices.has(i)) {
+                        slice.classList.add('selected');
+                        slice.style.fill = '#FF7F50';
+                        slice.style.transform = 'scale(1.05)';
+                    }
+
+                    slice.addEventListener('click', () => handleSliceClick(i));
+                    slice.addEventListener('mouseover', () => { if (!selectedSlices.has(i)) slice.style.opacity = '0.8'; });
+                    slice.addEventListener('mouseout', () => { if (!selectedSlices.has(i)) slice.style.opacity = '1'; });
+
+                    pieChart.appendChild(slice);
+                }
+
+                if (subdivisionFactor > 1) {
+                    const thinLineAngle = 360 / totalSlices;
+                    for (let i = 0; i < totalSlices; i++) {
+                        const angle = i * thinLineAngle;
+                        const endCoords = getCoordinatesForAngle(angle, radius);
+                        
+                        const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+                        line.setAttribute('x1', '50'); line.setAttribute('y1', '50');
+                        line.setAttribute('x2', endCoords.x); line.setAttribute('y2', endCoords.y);
+                        line.setAttribute('stroke', '#A0AEC0'); line.setAttribute('stroke-width', '0.5');
+                        pieChart.appendChild(line);
+                    }
+                }
+
+                const thickLineAngle = 360 / baseSlices;
+                for (let i = 0; i < baseSlices; i++) {
+                    const angle = i * thickLineAngle;
+                    const endCoords = getCoordinatesForAngle(angle, radius);
+
+                    const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+                    line.setAttribute('x1', '50'); line.setAttribute('y1', '50');
+                    line.setAttribute('x2', endCoords.x); line.setAttribute('y2', endCoords.y);
+                    line.setAttribute('stroke', '#4A5568'); line.setAttribute('stroke-width', '1.5');
+                    pieChart.appendChild(line);
+                }
+
+                updateFractionDisplay();
+            }
+
+            // *** CẬP NHẬT HÀM HIỂN THỊ PHÂN SỐ VỚI LOGIC MỚI ***
+            function updateFractionDisplay() {
+                const baseDenominator = baseSlices;
+                
+                // Kiểm tra xem số phần nhỏ được chọn có chẵn không
+                const isSelectionIncomplete = selectedSlices.size % subdivisionFactor !== 0;
+
+                // Tính toán tử số cho phân số gốc
+                const selectedBaseSlices = new Set();
+                selectedSlices.forEach(selectedIndex => {
+                    const baseIndex = Math.floor(selectedIndex / subdivisionFactor);
+                    selectedBaseSlices.add(baseIndex);
+                });
+                const baseNumeratorValue = selectedBaseSlices.size;
+
+                // Hiển thị phân số gốc
+                if (subdivisionFactor > 1 && isSelectionIncomplete) {
+                    baseFractionDisplay.textContent = `?/${baseDenominator}`;
+                } else {
+                    baseFractionDisplay.textContent = `${baseNumeratorValue}/${baseDenominator}`;
+                }
+
+                // Xử lý hiển thị phân số chia nhỏ
+                if (subdivisionFactor > 1) {
+                    const numerator = selectedSlices.size;
+                    const denominator = totalSlices;
+                    subdividedFractionDisplay.textContent = `${numerator}/${denominator}`;
+                    subdividedFractionContainer.classList.remove('hidden');
+                } else {
+                    subdividedFractionContainer.classList.add('hidden');
+                }
+            }
+
+            function handleSliceClick(index) {
+                if (selectedSlices.has(index)) {
+                    selectedSlices.delete(index);
+                } else {
+                    selectedSlices.add(index);
+                }
+                updatePieChart();
+            }
+
+            increaseBtn.addEventListener('click', () => {
+                baseSlices++;
+                subdivisionFactor = 1;
+                totalSlices = baseSlices;
+                selectedSlices.clear();
+                updatePieChart();
+            });
+
+            decreaseBtn.addEventListener('click', () => {
+                if (baseSlices > 1) {
+                    baseSlices--;
+                    subdivisionFactor = 1;
+                    totalSlices = baseSlices;
+                    selectedSlices.clear();
+                    updatePieChart();
+                }
+            });
+
+            subdivideBtn.addEventListener('click', () => {
+                if (baseSlices === 0) return;
+
+                const selectedBaseSlices = new Set();
+                selectedSlices.forEach(selectedIndex => {
+                    const baseIndex = Math.floor(selectedIndex / subdivisionFactor);
+                    selectedBaseSlices.add(baseIndex);
+                });
+
+                subdivisionFactor++;
+                totalSlices = baseSlices * subdivisionFactor;
+
+                const newSelectedSlices = new Set();
+                selectedBaseSlices.forEach(baseIndex => {
+                    for (let i = 0; i < subdivisionFactor; i++) {
+                        newSelectedSlices.add(baseIndex * subdivisionFactor + i);
+                    }
+                });
+                selectedSlices = newSelectedSlices;
+                
+                updatePieChart();
+            });
+
+            updatePieChart();
+        });
+    </script>
+</body>
+</html>
